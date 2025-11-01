@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Critter Rush - Twitch Mini Game</title>
+    <link rel="stylesheet" href="css/overlay.css">
+</head>
+<body>
+    <!-- Race Status Banner -->
+    <div id="race-status" class="race-status waiting">Waiting for racers...</div>
+    
+    <!-- Winner Announcement (hidden by default) -->
+    <div id="winner-announcement">
+        <!-- Winner content will be dynamically inserted -->
+    </div>
+    
+    <!-- Left Sidebar: Betting -->
+    <div class="sidebar sidebar-left">
+        <h3>💰 Live Bets</h3>
+        <div id="betting-list">
+            <div class="no-bets">No bets yet</div>
+        </div>
+    </div>
+    
+    <!-- Right Sidebar: Leaderboard -->
+    <div class="sidebar sidebar-right">
+        <h3>🏆 Rankings</h3>
+        <div id="leaderboard">
+            <!-- Leaderboard items will be dynamically inserted -->
+        </div>
+    </div>
+    
+    <!-- Main Race Track -->
+    <div id="racetrack-container">
+        <!-- Critters will be added here dynamically -->
+    </div>
+    
+    <!-- Critter Template -->
+    <template id="critter-template">
+        <div class="critter">
+            <div class="critter-body"></div>
+            <span class="critter-name"></span>
+        </div>
+    </template>
+    
+    <!-- Twitch Extension Helper (uncomment when deploying to Twitch) -->
+    <!-- <script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script> -->
+    
+    <!-- Game Logic -->
+    <script src="js/overlay.js"></script>
+    
+    <!-- WebSocket Client - Connects to server for Twitch events -->
+    <script>
+        // Set WebSocket URL before loading client (update if server is on different host/port)
+        window.WS_URL = window.WS_URL || 'ws://localhost:3000';
+    </script>
+    <script src="js/websocket-client.js"></script>
+</body>
+</html>

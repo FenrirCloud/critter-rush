@@ -36,6 +36,28 @@
         <!-- Critters will be added here dynamically -->
     </div>
     
+    <!-- Control Panel -->
+    <div id="control-panel">
+        <div class="control-group">
+            <label for="countdown-select">Countdown:</label>
+            <select id="countdown-select" class="control-select">
+                <option value="3">3 seconds</option>
+                <option value="5" selected>5 seconds</option>
+                <option value="10">10 seconds</option>
+                <option value="15">15 seconds</option>
+            </select>
+        </div>
+        <button id="start-race-btn" class="control-btn control-btn-primary">
+            🏁 Start Race
+        </button>
+        <button id="reset-race-btn" class="control-btn control-btn-secondary">
+            🔄 Reset
+        </button>
+        <div class="control-info">
+            <span id="race-info">Waiting for racers...</span>
+        </div>
+    </div>
+    
     <!-- Critter Template -->
     <template id="critter-template">
         <div class="critter">

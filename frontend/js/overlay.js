@@ -1,8 +1,4 @@
-// Critter Rush - Twitch Mini Game
-// Enhanced version with betting, buffs, and rankings
-
 window.addEventListener('load', () => {
-    // --- 1. SETUP & STATE ---
     const racetrack = document.getElementById('racetrack-container');
     const critterTemplate = document.getElementById('critter-template');
     const bettingList = document.getElementById('betting-list');
@@ -10,7 +6,11 @@ window.addEventListener('load', () => {
     const raceStatus = document.getElementById('race-status');
     const winnerAnnouncement = document.getElementById('winner-announcement');
     
-    // Game state
+    const startRaceBtn = document.getElementById('start-race-btn');
+    const resetRaceBtn = document.getElementById('reset-race-btn');
+    const countdownSelect = document.getElementById('countdown-select');
+    const raceInfo = document.getElementById('race-info');
+    
     let crittersInRace = [];
     let isRaceActive = false;
     let raceStartTime = null;
@@ -280,6 +280,7 @@ window.addEventListener('load', () => {
         totalBetsByCritter.set(sanitizedName, { total: 0, count: 0 });
         
         updateBettingDisplay();
+        updateControlPanel(); // Update control panel when critter joins
         console.log(`${displayNameToShow} joined the race!${buffType ? ` (${buffType} buff)` : ''}`);
         
         return { success: true, message: `${displayNameToShow} joined the race!` };
@@ -518,6 +519,46 @@ window.addEventListener('load', () => {
         return false;
     }
     
+    // --- 5.5 CONTROL PANEL ---
+    
+    function updateControlPanel() {
+        if (!startRaceBtn || !resetRaceBtn || !raceInfo) return;
+        
+        const critterCount = crittersInRace.length;
+        
+        // Update race info
+        if (isRaceActive) {
+            raceInfo.textContent = `🏁 Race in progress (${critterCount} racers)`;
+            raceInfo.className = 'race-active';
+        } else if (critterCount > 0) {
+            raceInfo.textContent = `✅ Ready to race (${critterCount} racer${critterCount !== 1 ? 's' : ''})`;
+            raceInfo.className = 'has-critters';
+        } else {
+            raceInfo.textContent = 'Waiting for racers...';
+            raceInfo.className = '';
+        }
+        
+        // Update button states
+        startRaceBtn.disabled = isRaceActive || critterCount === 0;
+        resetRaceBtn.disabled = !isRaceActive && critterCount === 0;
+    }
+    
+    // Set up control panel event listeners
+    if (startRaceBtn) {
+        startRaceBtn.addEventListener('click', () => {
+            const countdown = parseInt(countdownSelect?.value || '5', 10);
+            startRace(countdown);
+        });
+    }
+    
+    if (resetRaceBtn) {
+        resetRaceBtn.addEventListener('click', () => {
+            resetRace();
+        });
+    }
+    
+    // --- 6. RACE LOGIC ---
+    
     function startRace(countdownSeconds = 5) {
         // Validation
         if (typeof countdownSeconds !== 'number' || countdownSeconds < 0 || countdownSeconds > 30) {
@@ -542,6 +583,7 @@ window.addEventListener('load', () => {
         if (countdownSeconds > 0) {
             raceStatus.textContent = `Race starting in ${countdownSeconds}...`;
             raceStatus.className = 'race-status countdown';
+            updateControlPanel(); // Update during countdown
             setTimeout(() => startRace(countdownSeconds - 1), 1000);
             return;
         }
@@ -551,6 +593,7 @@ window.addEventListener('load', () => {
         raceStartTime = Date.now();
         raceStatus.textContent = 'RACE IN PROGRESS!';
         raceStatus.className = 'race-status active';
+        updateControlPanel(); // Update when race actually starts
         
         if (winnerAnnouncement) {
             winnerAnnouncement.style.display = 'none';
@@ -655,6 +698,7 @@ window.addEventListener('load', () => {
         
         // Update winner stats
         updateUserStats(winner.name, { won: true });
+        updateControlPanel(); // Update control panel when winner is announced
     }
     
     function endRace(positions) {
@@ -666,6 +710,10 @@ window.addEventListener('load', () => {
                 updateUserStats(critter.name, { won: false });
             }
         });
+        
+        // Race has finished
+        isRaceActive = false;
+        updateControlPanel(); // Update control panel when race ends
         
         // Auto reset after 10 seconds
         setTimeout(() => {
@@ -700,6 +748,9 @@ window.addEventListener('load', () => {
             totalBetsByCritter.clear();
             raceStatus.textContent = 'Waiting for racers...';
             raceStatus.className = 'race-status waiting';
+            
+            // Update control panel
+            updateControlPanel();
             
             if (winnerAnnouncement) {
                 winnerAnnouncement.style.display = 'none';
@@ -863,6 +914,7 @@ window.addEventListener('load', () => {
     updateLeaderboardDisplay();
     raceStatus.textContent = 'Waiting for racers...';
     raceStatus.className = 'race-status waiting';
+    updateControlPanel(); // Initialize control panel
     
     console.log('🎮 Critter Rush v2.0 Loaded!');
     console.log('📖 Use critterRush.join(name, buffType), critterRush.start(), critterRush.bet()');

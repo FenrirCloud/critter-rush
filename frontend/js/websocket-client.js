@@ -105,6 +105,17 @@
                 );
                 break;
                 
+            case 'manual-join':
+                // Manually added racer (via chat command)
+                window.critterRush.join(
+                    data.username, 
+                    null, // No buff for manually added racers
+                    data.userId, 
+                    data.profilePictureUrl, 
+                    data.displayName
+                );
+                break;
+                
             case 'start-race':
                 window.critterRush.start(data.countdown || 5);
                 break;

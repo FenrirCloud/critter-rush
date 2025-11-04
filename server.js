@@ -290,6 +290,86 @@ app.post('/trigger/reset', (req, res) => {
     res.json({ success: true, message: 'Race reset triggered' });
 });
 
+// Chat command endpoint - for chatbot integration (!addracer command)
+// Supports both GET (for Nightbot) and POST (for other chatbots)
+app.all('/api/chat-command', async (req, res) => {
+    try {
+        // Support both GET (query params) and POST (body)
+        const params = req.method === 'GET' ? req.query : req.body;
+        const { command, racerName, username, isMod = false, isBroadcaster = false, apiKey } = params;
+        
+        // Convert string booleans from query params
+        const isModBool = isMod === 'true' || isMod === true || (isMod === '1');
+        const isBroadcasterBool = isBroadcaster === 'true' || isBroadcaster === true || (isBroadcaster === '1');
+        
+        // Verify API key if provided (optional security)
+        const EXPECTED_API_KEY = process.env.CHATBOT_API_KEY;
+        if (EXPECTED_API_KEY && apiKey !== EXPECTED_API_KEY) {
+            return res.status(401).json({ 
+                success: false, 
+                message: 'Invalid API key' 
+            });
+        }
+        
+        // Parse command
+        if (command === 'addracer' || command === '!addracer') {
+            if (!racerName || typeof racerName !== 'string' || racerName.trim().length === 0) {
+                return res.status(400).json({ 
+                    success: false, 
+                    message: 'Racer name is required' 
+                });
+            }
+            
+            // Check permissions (broadcaster or mod only)
+            if (!isBroadcasterBool && !isModBool) {
+                // If not provided, check via Twitch API
+                const permissions = await checkUserPermissions(username);
+                if (!permissions.isBroadcaster && !permissions.isMod) {
+                    return res.status(403).json({ 
+                        success: false, 
+                        message: 'Only broadcaster or moderators can add racers' 
+                    });
+                }
+            }
+            
+            const sanitizedName = racerName.trim().substring(0, 50);
+            
+            // Fetch user info for the racer
+            const userInfo = await fetchTwitchUserInfo(sanitizedName);
+            
+            // Add racer to the race
+            broadcastToOverlays({
+                type: 'manual-join',
+                username: sanitizedName,
+                userId: userInfo?.id || null,
+                displayName: userInfo?.displayName || sanitizedName,
+                profilePictureUrl: userInfo?.profilePictureUrl || null,
+                buffType: null, // No buff for manually added racers
+                addedBy: username
+            });
+            
+            console.log(`Chat command: ${username} added racer "${sanitizedName}"`);
+            
+            return res.json({ 
+                success: true, 
+                message: `Racer "${sanitizedName}" added to the race!`,
+                racerName: sanitizedName
+            });
+        }
+        
+        return res.status(400).json({ 
+            success: false, 
+            message: 'Unknown command' 
+        });
+    } catch (error) {
+        console.error('Error processing chat command:', error);
+        return res.status(500).json({ 
+            success: false, 
+            message: 'Internal server error' 
+        });
+    }
+});
+
 app.get('/stats', (req, res) => {
     res.json({
         connectedClients: overlayClients.size,
@@ -525,6 +605,53 @@ async function fetchTwitchUserInfo(username) {
     } catch (error) {
         console.error(`Error fetching user info for ${username}:`, error.response?.data || error.message);
         return null;
+    }
+}
+
+// Check if user is broadcaster or moderator (requires user access token, not app token)
+// For chatbot integration, we'll use a simple API key check or trust the chatbot's verification
+async function checkUserPermissions(username) {
+    if (!BROADCASTER_ID) {
+        return { isBroadcaster: false, isMod: false };
+    }
+    
+    try {
+        // Get app access token
+        const tokenResponse = await axios.post('https://id.twitch.tv/oauth2/token', null, {
+            params: {
+                client_id: TWITCH_CLIENT_ID,
+                client_secret: TWITCH_CLIENT_SECRET,
+                grant_type: 'client_credentials'
+            }
+        });
+        
+        const accessToken = tokenResponse.data.access_token;
+        
+        // Get broadcaster username
+        const broadcasterResponse = await axios.get('https://api.twitch.tv/helix/users', {
+            params: {
+                id: BROADCASTER_ID
+            },
+            headers: {
+                'Client-ID': TWITCH_CLIENT_ID,
+                'Authorization': `Bearer ${accessToken}`
+            }
+        });
+        
+        const broadcasterUsername = broadcasterResponse.data.data?.[0]?.login?.toLowerCase();
+        const requestedUsername = username.toLowerCase();
+        
+        // Check if user is broadcaster
+        const isBroadcaster = broadcasterUsername === requestedUsername;
+        
+        // For mod checking, we would need user token with mod permissions
+        // For now, we'll trust that the chatbot has verified permissions
+        // In production, you'd want to use Twitch API with user token to check mod status
+        
+        return { isBroadcaster, isMod: false }; // Mod check requires user token
+    } catch (error) {
+        console.error(`Error checking permissions for ${username}:`, error.response?.data || error.message);
+        return { isBroadcaster: false, isMod: false };
     }
 }
 
